@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,14 +22,17 @@ import (
 type world struct {
 	Profile     string // the profile folder: profile/ under the project folder
 	Now         func() time.Time
-	Pdftotext   string        // the pdftotext command that extracts CV text
-	IMAP        string        // the mailbox: an IMAP server's host:port, spoken to over TLS
-	TLS         *tls.Config   // nil trusts the system's certificates
-	IMAPTimeout time.Duration // how long the mailbox may stay silent
+	Pdftotext   string            // the pdftotext command that extracts CV text
+	IMAP        string            // the mailbox: an IMAP server's host:port, spoken to over TLS
+	TLS         *tls.Config       // nil trusts the system's certificates
+	IMAPTimeout time.Duration     // how long the mailbox may stay silent
+	HTTP        *http.Client      // nil means a 15 s timeout client
+	Boards      map[string]string // a job board's API host by board name; missing ones use the real host
+	SMTP        string            // the outgoing mail server's host:port, spoken to over TLS
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, world{Profile: "profile", Now: time.Now, Pdftotext: "pdftotext", IMAP: "imap.gmail.com:993", IMAPTimeout: 60 * time.Second}))
+	os.Exit(run(os.Args[1:], os.Stdout, world{Profile: "profile", Now: time.Now, Pdftotext: "pdftotext", IMAP: "imap.gmail.com:993", IMAPTimeout: 60 * time.Second, SMTP: "smtp.gmail.com:465"}))
 }
 
 const usage = `usage:
@@ -41,6 +45,16 @@ const usage = `usage:
   bpe firms <state>   every known firm in that state, one per line
   bpe mail poll [--backfill] [account...]   fetch new mail, read-only, and sort it; --backfill refetches since mail_since
   bpe msg check <channel> <firm|-> <file> [CV]   one line per problem in a draft, or ok; channel: email, dm, inmail, invite, reply, form or campus
+  bpe board <board>:<slug>   one firm's open roles on greenhouse, lever or ashby, unfiltered
+  bpe jobs fetch   fetch every firm in profile/boards.md and print the new roles that fit
+  bpe jobs [new|queued|applied|skipped]   list stored jobs
+  bpe jobs skip|queue <id>...   mark jobs; bpe jobs applied <id> <cv> also logs the application
+  bpe review add <channel> <firm> <who> <cv|-> <why> <file>   check a draft and queue it for approval
+  bpe review [pending|approved|sent|dropped|failed]   list the queue
+  bpe review approve|drop <id>...   decide; bpe review edit <id> <file> replaces the text
+  bpe caps [name n]   today's sends against the daily limits, or set one: email, dm, invite, firms
+  bpe send <id> [--dry-run]   send an approved email; dm, invite, inmail and form are marked with bpe review sent <id>
+  bpe review sent|failed <id> [why]   record a send done by hand
   bpe setup   set up the store, then extract each CV's text beside its PDF in profile/cv/
   bpe check   what is missing from the setup, then the guards, gofmt, go vet and all tests`
 
@@ -70,6 +84,16 @@ func run(args []string, out io.Writer, w world) int {
 		msg = firms(w, args[1])
 	case len(args) >= 2 && args[0] == "mail" && args[1] == "poll":
 		msg = mailPoll(w, args[2:])
+	case len(args) == 2 && args[0] == "board":
+		msg = boardList(w, args[1])
+	case len(args) >= 1 && args[0] == "jobs":
+		msg = jobs(w, args[1:])
+	case len(args) >= 1 && args[0] == "review":
+		msg = review(w, args[1:])
+	case len(args) >= 1 && args[0] == "caps":
+		msg = caps(w, args[1:])
+	case len(args) >= 2 && args[0] == "send":
+		msg = send(w, args[1:])
 	case len(args) >= 5 && len(args) <= 6 && args[0] == "msg" && args[1] == "check":
 		msg = msgCheck(w, args[2:])
 		failed = msg != "ok"
