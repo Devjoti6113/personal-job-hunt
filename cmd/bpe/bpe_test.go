@@ -271,6 +271,9 @@ func TestCheckSaysWhatIsMissingFromTheSetup(t *testing.T) {
 		{"no pdftotext", func(t *testing.T, w *world) { w.Pdftotext = filepath.Join(t.TempDir(), "pdftotext") }, noPdftotextLine},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			if strings.HasPrefix(c.name, "unreadable ") && strings.Contains(c.want, "permission denied") && os.Geteuid() == 0 {
+				t.Skip("root reads any file")
+			}
 			w := exampleWorld(t)
 			bpe(w, "setup")
 			c.spoil(t, &w)
@@ -378,6 +381,9 @@ func TestGetReadsDetailsSavedWithAByteOrderMark(t *testing.T) {
 }
 
 func TestGetSaysWhenDetailsCantBeRead(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
 	w := exampleWorld(t)
 	os.Chmod(filepath.Join(w.Profile, "details.toml"), 0)
 	if out, _ := bpe(w, "get", "name"); !strings.HasPrefix(out, "error: details.toml can't be read: ") {
