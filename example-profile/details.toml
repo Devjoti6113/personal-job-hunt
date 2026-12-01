@@ -1,0 +1,26 @@
+# Your details, in one small file. The agent reads one field at a time
+# with `bpe get <field>`; a field under [section] is section.field, for
+# example `bpe get emails.offcampus`. Passwords never go here: they live
+# in secrets.env.
+
+name = "Asha Rao"
+phone = "+91 00000 00001"
+dob = "2004-03-14"            # date of birth, YYYY-MM-DD
+cgpa = "8.42"
+degree = "B.Tech. (Hons.) Computer Science and Engineering"
+roll = "00EX00000"
+college = "IIT Kharagpur"     # picks your college's on-campus plug-in
+city = "Pune"
+timezone = "Asia/Kolkata"
+mail_since = "2026-01-01"     # the first mail poll fetches mail from this day on
+placement_day = "2026-12-01"  # the first placement day: firms that came last year are connect-only until then
+
+[emails]
+# One address per job. The same address may do more than one job.
+offcampus = "asha.rao@example.com"              # sends cold emails, fills off-campus forms
+campus = "asha.rao@college.example.org"         # fills on-campus forms
+placement = "asha.rao@placement.example.org"    # receives placement-cell mail
+
+[links]
+linkedin = "https://linkedin.example.com/in/asha-rao"
+github = "https://github.example.com/asha-rao"
